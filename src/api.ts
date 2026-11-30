@@ -5,19 +5,23 @@ import {
   legacyInitialProducts,
 } from "./catalog";
 import {
+  FALLBACK_ADDRESS,
   FALLBACK_ADMIN_PIN,
+  FALLBACK_HORARIOS,
   FALLBACK_PLATFORM_FEE,
   FALLBACK_RESTAURANT_NAME,
   FALLBACK_WHATSAPP_PHONE,
   MAX_IMAGE_BYTES,
   PRODUCT_IMAGE_BUCKET,
 } from "./config";
+import { WEEKDAY_ORDER } from "./storeHours";
 import { isSupabaseConfigured, requireSupabase } from "./supabase";
 import type {
   CatalogData,
   Category,
   CrustOption,
   MenuProduct,
+  StoreHours,
   StoreSettings,
 } from "./types";
 
@@ -60,6 +64,8 @@ interface SettingsRow {
   platform_fee: number | string;
   admin_pin: string;
   pix_key?: string | null;
+  endereco?: string | null;
+  horarios?: unknown;
   legacy_migration_done: boolean;
   updated_at?: string;
 }
@@ -75,6 +81,18 @@ function toSizePrices(value: unknown): Record<string, number> | undefined {
     .map(([key, price]) => [key, toNumber(price)] as const)
     .filter(([, price]) => Number.isFinite(price));
   return entries.length ? Object.fromEntries(entries) : undefined;
+}
+
+function toStoreHours(value: unknown): StoreHours {
+  const record =
+    value && typeof value === "object" && !Array.isArray(value)
+      ? (value as Record<string, unknown>)
+      : {};
+  return WEEKDAY_ORDER.reduce((hours, day) => {
+    const raw = record[day];
+    hours[day] = typeof raw === "string" && raw.trim() ? raw.trim() : FALLBACK_HORARIOS[day];
+    return hours;
+  }, {} as StoreHours);
 }
 
 function mapCategory(row: CategoryRow): Category {
@@ -122,6 +140,8 @@ function mapSettings(row: SettingsRow): StoreSettings {
     platformFee: toNumber(row.platform_fee, FALLBACK_PLATFORM_FEE),
     adminPin: row.admin_pin?.trim() || FALLBACK_ADMIN_PIN,
     pixKey: row.pix_key?.trim() || "",
+    endereco: row.endereco?.trim() || FALLBACK_ADDRESS,
+    horarios: toStoreHours(row.horarios),
     legacyMigrationDone: Boolean(row.legacy_migration_done),
     updatedAt: row.updated_at,
   };
@@ -135,6 +155,8 @@ export function defaultSettings(): StoreSettings {
     platformFee: FALLBACK_PLATFORM_FEE,
     adminPin: FALLBACK_ADMIN_PIN,
     pixKey: "",
+    endereco: FALLBACK_ADDRESS,
+    horarios: { ...FALLBACK_HORARIOS },
     legacyMigrationDone: false,
   };
 }
@@ -223,6 +245,8 @@ function settingsRow(settings: StoreSettings) {
     platform_fee: settings.platformFee,
     admin_pin: settings.adminPin,
     pix_key: settings.pixKey?.trim() || null,
+    endereco: settings.endereco.trim(),
+    horarios: settings.horarios,
     legacy_migration_done: settings.legacyMigrationDone,
     updated_at: new Date().toISOString(),
   };

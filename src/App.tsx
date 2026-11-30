@@ -11,7 +11,14 @@ import {
   toCents,
   createId,
 } from "./catalog";
-import { FALLBACK_RESTAURANT_NAME, FALLBACK_WHATSAPP_PHONE } from "./config";
+import {
+  FALLBACK_RESTAURANT_NAME,
+  FALLBACK_WHATSAPP_PHONE,
+  WEEKDAY_LABELS,
+  WEEKDAY_SHORT_LABELS,
+} from "./config";
+import { findDeliveryFee } from "./deliveryZones";
+import { getNextOpening, isStoreOpen, WEEKDAY_ORDER } from "./storeHours";
 import { isSupabaseConfigured, supabase } from "./supabase";
 import { useStoredState } from "./storage";
 import type {
@@ -23,6 +30,7 @@ import type {
   NeedsChange,
   PaymentMethod,
   PizzaHalf,
+  StoreHours,
 } from "./types";
 
 type Fulfillment = "entrega" | "retirada";
@@ -31,6 +39,7 @@ interface CheckoutDetails {
   name: string;
   phone: string;
   fulfillment: Fulfillment;
+  neighborhood: string;
   address: string;
   reference: string;
   paymentMethod: PaymentMethod | "";
@@ -50,6 +59,40 @@ function formatWhatsapp(number: string): string {
     return `(${local.slice(0, 2)}) ${local.slice(2, 7)}-${local.slice(7)}`;
   }
   return local;
+}
+
+function StoreStatusBadge({ horarios }: { horarios: StoreHours }) {
+  const [now, setNow] = useState(() => new Date());
+
+  useEffect(() => {
+    const update = () => setNow(new Date());
+    const timer = window.setInterval(update, 60_000);
+    document.addEventListener("visibilitychange", update);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", update);
+    };
+  }, []);
+
+  const open = isStoreOpen(now, horarios);
+  const nextOpening = open ? null : getNextOpening(now, horarios);
+
+  return (
+    <>
+      <span className={open ? "hero-badge" : "hero-badge hero-badge-closed"}>
+        <span
+          className={open ? "status-dot" : "status-dot status-dot-closed"}
+          aria-hidden="true"
+        />
+        {open ? "Aberto para pedidos" : "Fechado agora"}
+      </span>
+      {!open && nextOpening && (
+        <p className="hero-status-note">
+          Abre {WEEKDAY_SHORT_LABELS[nextOpening.day]} às {nextOpening.time}
+        </p>
+      )}
+    </>
+  );
 }
 
 function App() {
@@ -84,6 +127,7 @@ function App() {
     name: "",
     phone: "",
     fulfillment: "entrega",
+    neighborhood: "",
     address: "",
     reference: "",
     paymentMethod: "",
@@ -241,8 +285,29 @@ function App() {
 
   const restaurantName = settings.restaurantName || FALLBACK_RESTAURANT_NAME;
   const whatsappNumber = (settings.whatsappNumber || FALLBACK_WHATSAPP_PHONE).replace(/\D/g, "");
+  const neighborhoodInput = details.neighborhood.trim();
+  const addressInput = details.address.trim();
+  const deliveryZone =
+    details.fulfillment === "entrega"
+      ? findDeliveryFee(neighborhoodInput || addressInput)
+      : null;
+  const unknownDeliveryZone =
+    details.fulfillment === "entrega" &&
+    neighborhoodInput.length > 0 &&
+    !findDeliveryFee(neighborhoodInput);
   const deliveryFeeCents =
-    details.fulfillment === "entrega" ? toCents(settings.deliveryFee) : 0;
+    details.fulfillment === "entrega"
+      ? deliveryZone
+        ? toCents(deliveryZone.taxa)
+        : unknownDeliveryZone
+          ? 0
+          : toCents(settings.deliveryFee)
+      : 0;
+  const deliveryZoneClass = deliveryZone
+    ? "delivery-zone-card"
+    : unknownDeliveryZone
+      ? "delivery-zone-card delivery-zone-card-unknown"
+      : "delivery-zone-card delivery-zone-card-muted";
 
   const subtotalCents = cart.reduce(
     (total, item) => total + item.unitPriceCents * item.qty,
@@ -498,15 +563,26 @@ function App() {
       }),
       "",
       `Subtotal: ${formatCurrency(subtotalCents)}`,
-      ...(details.fulfillment === "entrega" && deliveryFeeCents > 0
-        ? [`Taxa de entrega: ${formatCurrency(deliveryFeeCents)}`]
+      ...(details.fulfillment === "entrega"
+        ? unknownDeliveryZone
+          ? ["Taxa de entrega: a confirmar (bairro não cadastrado)"]
+          : deliveryFeeCents > 0
+            ? [
+                `Taxa de entrega${deliveryZone ? ` (${deliveryZone.bairro})` : " (taxa padrão)"}: ${formatCurrency(deliveryFeeCents)}`,
+              ]
+            : []
         : []),
-      `*Total: ${formatCurrency(totalCents)}*`,
+      `*Total${unknownDeliveryZone ? " (sem taxa de entrega)" : ""}: ${formatCurrency(totalCents)}*`,
       "",
       `*Cliente:* ${details.name.trim()}`,
       `*Telefone:* ${details.phone.trim()}`,
       ...(details.fulfillment === "entrega"
         ? [
+            ...(deliveryZone
+              ? [`*Bairro:* ${deliveryZone.bairro}`]
+              : neighborhoodInput
+                ? [`*Bairro:* ${neighborhoodInput}`]
+                : []),
             `*Entrega:* ${details.address.trim()}`,
             ...(details.reference.trim() ? [`*Referência:* ${details.reference.trim()}`] : []),
           ]
@@ -572,23 +648,65 @@ function App() {
           </span>
         </a>
         <button className="header-cart-link" type="button" onClick={() => setCartOpen(true)}>
-          Meu pedido <span className="cart-count">{cartCount}</span>
+          <svg
+            className="header-cart-icon"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M16 10a4 4 0 0 1-8 0" />
+            <path d="M3.103 6.034h17.794" />
+            <path d="M3.4 5.467a2 2 0 0 0-.4 1.2V20a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6.667a2 2 0 0 0-.4-1.2l-2-2.667A2 2 0 0 0 17 2H7a2 2 0 0 0-1.6.8z" />
+          </svg>
+          <span className="header-cart-label">Meu pedido</span>
+          <span className="cart-count">{cartCount}</span>
         </button>
       </header>
 
       {storageError && <p className="storage-warning" role="alert">{storageError}</p>}
 
+      <section className="hero" aria-labelledby="hero-title">
+        <img className="hero-bg" src="/images/hero-forno.jpg" alt="" />
+        <div className="hero-overlay" aria-hidden="true" />
+        <div className="hero-content">
+          <StoreStatusBadge horarios={settings.horarios} />
+          <h1 id="hero-title">{restaurantName}</h1>
+          <p className="hero-tagline">O sabor que conquista</p>
+          <div className="hero-actions">
+            <a className="button button-primary" href="#cardapio">
+              Ver cardápio
+            </a>
+            <a
+              className="button button-ghost"
+              href={`https://wa.me/${whatsappNumber}`}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Pedir no WhatsApp
+            </a>
+          </div>
+        </div>
+      </section>
+
       <main>
         <section className="menu-section" id="cardapio">
           <div className="menu-heading">
-            <h1>Cardápio</h1>
-            <p>Pizzas e bebidas · Pedido pelo WhatsApp</p>
+            <div>
+              <h2>Cardápio</h2>
+              <p>Pizzas e bebidas · Pedido pelo WhatsApp</p>
+            </div>
+            <span className="flag-bar" aria-hidden="true" />
           </div>
 
           <nav className="category-nav" aria-label="Categorias do cardápio">
             <button
               className={activeCategory === "todos" ? "category-chip selected" : "category-chip"}
               type="button"
+              aria-pressed={activeCategory === "todos"}
               onClick={() => setActiveCategory("todos")}
             >
               Todos
@@ -598,6 +716,7 @@ function App() {
                 className={activeCategory === category.id ? "category-chip selected" : "category-chip"}
                 key={category.id}
                 type="button"
+                aria-pressed={activeCategory === category.id}
                 onClick={() => setActiveCategory(category.id)}
               >
                 {category.name}
@@ -643,30 +762,35 @@ function App() {
                     )}
                     <div className="product-content">
                       <h3>{product.name}</h3>
-                      <strong className="product-price">
-                        {price === undefined ? "Preço sob consulta" : formatCurrency(toCents(price))}
-                      </strong>
                       {product.description && <p>{product.description}</p>}
-                      <div className={isPizza ? "product-actions product-actions-pizza" : "product-actions"}>
-                        <button
-                          className="button button-primary"
-                          type="button"
-                          disabled={price === undefined || price <= 0}
-                          onClick={() => handleAddProduct(product)}
-                        >
-                          <span className="add-icon" aria-hidden="true">+</span>
-                          Adicionar
-                        </button>
-                        {isPizza && (
+                      <div className="product-footer">
+                        <strong className="product-price">
+                          {price === undefined ? "Preço sob consulta" : formatCurrency(toCents(price))}
+                        </strong>
+                        <div className={isPizza ? "product-actions product-actions-pizza" : "product-actions"}>
                           <button
-                            className="button button-secondary"
+                            className="button button-primary add-button"
                             type="button"
                             disabled={price === undefined || price <= 0}
-                            onClick={() => handleAddHalf(product)}
+                            aria-label={`Adicionar ${product.name}`}
+                            onClick={() => handleAddProduct(product)}
                           >
-                            ½ sabor
+                            <span className="add-icon" aria-hidden="true">+</span>
+                            <span className="add-label">Adicionar</span>
                           </button>
-                        )}
+                          {isPizza && (
+                            <button
+                              className="button button-secondary half-button"
+                              type="button"
+                              disabled={price === undefined || price <= 0}
+                              aria-label={`Adicionar meia pizza de ${product.name}`}
+                              onClick={() => handleAddHalf(product)}
+                            >
+                              <span aria-hidden="true">½</span>
+                              <span className="half-label">sabor</span>
+                            </button>
+                          )}
+                        </div>
                       </div>
                     </div>
                   </article>
@@ -700,27 +824,34 @@ function App() {
                         </div>
                       ) : (
                         <div className="product-media">
-                          <div className="product-image image-empty beverage-image-empty" aria-hidden="true">
-                            🥤
-                          </div>
+                          <img
+                            className="product-image"
+                            src="/images/bebidas.jpg"
+                            alt=""
+                            loading="lazy"
+                            decoding="async"
+                          />
                         </div>
                       )}
                       <div className="product-content">
                         <h3>{product.name}</h3>
-                        <strong className="product-price">
-                          {price === undefined ? "Preço sob consulta" : formatCurrency(toCents(price))}
-                        </strong>
                         {product.description && <p>{product.description}</p>}
-                        <div className="product-actions">
-                          <button
-                            className="button button-primary"
-                            type="button"
-                            disabled={price === undefined || price <= 0}
-                            onClick={() => handleAddProduct(product)}
-                          >
-                            <span className="add-icon" aria-hidden="true">+</span>
-                            Adicionar
-                          </button>
+                        <div className="product-footer">
+                          <strong className="product-price">
+                            {price === undefined ? "Preço sob consulta" : formatCurrency(toCents(price))}
+                          </strong>
+                          <div className="product-actions">
+                            <button
+                              className="button button-primary add-button"
+                              type="button"
+                              disabled={price === undefined || price <= 0}
+                              aria-label={`Adicionar ${product.name}`}
+                              onClick={() => handleAddProduct(product)}
+                            >
+                              <span className="add-icon" aria-hidden="true">+</span>
+                              <span className="add-label">Adicionar</span>
+                            </button>
+                          </div>
                         </div>
                       </div>
                     </article>
@@ -733,20 +864,50 @@ function App() {
       </main>
 
       <footer className="site-footer">
-        <a className="footer-brand" href="/" aria-label={`${restaurantName}, início`}>
-          <img src="/images/la-villa-logo.jpg" alt="" loading="lazy" />
-          <span>
-            <strong>{restaurantName}</strong>
-          </span>
-        </a>
-        <a
-          className="footer-note"
-          href={`https://wa.me/${whatsappNumber}`}
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          WhatsApp {formatWhatsapp(whatsappNumber)}
-        </a>
+        <div className="footer-inner">
+          <a className="footer-brand" href="/" aria-label={`${restaurantName}, início`}>
+            <img src="/images/la-villa-logo.jpg" alt="" loading="lazy" />
+            <span>
+              <strong>{restaurantName}</strong>
+              <small>O sabor que conquista</small>
+            </span>
+          </a>
+
+          <div className="footer-info">
+            <h3 className="footer-block-title">Endereço</h3>
+            <address className="footer-address">{settings.endereco}</address>
+            <p className="footer-observation">
+              Somente retirada e entrega (sem consumo no local).
+            </p>
+          </div>
+
+          <div className="footer-hours">
+            <h3 className="footer-block-title">Horários</h3>
+            <dl>
+              {WEEKDAY_ORDER.map((day) => (
+                <div key={day}>
+                  <dt>{WEEKDAY_LABELS[day]}</dt>
+                  <dd className={settings.horarios[day] === "Fechado" ? "closed" : undefined}>
+                    {settings.horarios[day]}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+
+          <a
+            className="footer-note"
+            href={`https://wa.me/${whatsappNumber}`}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M17.47 14.38c-.3-.15-1.75-.86-2.02-.96-.27-.1-.47-.15-.67.15-.2.3-.77.96-.94 1.16-.17.2-.35.22-.64.07-.3-.15-1.25-.46-2.38-1.47-.88-.79-1.47-1.76-1.65-2.06-.17-.3-.02-.46.13-.6.13-.14.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.03-.52-.07-.15-.67-1.6-.92-2.2-.24-.58-.48-.5-.67-.5h-.57c-.2 0-.52.07-.8.37-.27.3-1.04 1.02-1.04 2.48s1.07 2.88 1.21 3.08c.15.2 2.1 3.2 5.08 4.49.71.3 1.26.49 1.7.63.71.22 1.36.19 1.87.12.57-.09 1.75-.72 2-1.41.25-.7.25-1.29.17-1.41-.07-.13-.27-.2-.57-.35M12.05 21.5h-.01a9.4 9.4 0 0 1-4.8-1.32l-.34-.2-3.57.94.95-3.48-.22-.36a9.39 9.39 0 0 1-1.44-5.01c0-5.19 4.23-9.42 9.43-9.42 2.52 0 4.88.98 6.66 2.76a9.36 9.36 0 0 1 2.76 6.67c0 5.2-4.23 9.42-9.42 9.42m8.02-17.44A11.27 11.27 0 0 0 12.05.75C5.8.75.7 5.84.7 12.1c0 2 .52 3.95 1.52 5.67L.6 23.25l5.6-1.47a11.33 11.33 0 0 0 5.85 1.49c6.25 0 11.34-5.09 11.35-11.35 0-3.03-1.18-5.88-3.33-8.02" />
+            </svg>
+            WhatsApp {formatWhatsapp(whatsappNumber)}
+          </a>
+        </div>
+        <div className="footer-flag" aria-hidden="true" />
       </footer>
 
       {cartCount > 0 && !cartOpen && (
@@ -831,8 +992,11 @@ function App() {
                 )}
                 <div className="totals">
                   <div><span>Subtotal</span><strong>{formatCurrency(subtotalCents)}</strong></div>
-                  {deliveryFeeCents > 0 && (
-                    <div><span>Taxa de entrega</span><strong>{formatCurrency(deliveryFeeCents)}</strong></div>
+                  {details.fulfillment === "entrega" && (deliveryFeeCents > 0 || unknownDeliveryZone) && (
+                    <div>
+                      <span>{deliveryZone ? `Taxa de entrega · ${deliveryZone.bairro}` : "Taxa de entrega"}</span>
+                      <strong>{unknownDeliveryZone ? "A confirmar" : formatCurrency(deliveryFeeCents)}</strong>
+                    </div>
                   )}
                   <div className="grand-total"><span>Total</span><strong>{formatCurrency(totalCents)}</strong></div>
                 </div>
@@ -922,6 +1086,17 @@ function App() {
               {details.fulfillment === "entrega" && (
                 <>
                   <label>
+                    Bairro
+                    <input
+                      autoComplete="address-level3"
+                      value={details.neighborhood}
+                      onChange={(event) =>
+                        setDetails({ ...details, neighborhood: event.target.value })
+                      }
+                      placeholder="Ex.: Vila Flamengo"
+                    />
+                  </label>
+                  <label>
                     Endereço de entrega
                     <input
                       autoComplete="street-address"
@@ -937,6 +1112,24 @@ function App() {
                       onChange={(event) => setDetails({ ...details, reference: event.target.value })}
                     />
                   </label>
+                  <div className={deliveryZoneClass}>
+                    {deliveryZone ? (
+                      <p>
+                        Bairro identificado: <strong>{deliveryZone.bairro}</strong> — Taxa:{" "}
+                        <strong>{formatCurrency(toCents(deliveryZone.taxa))}</strong>
+                      </p>
+                    ) : unknownDeliveryZone ? (
+                      <>
+                        <p>Consulte a loja para disponibilidade e taxa de entrega da sua região.</p>
+                        <p>Taxa de entrega: <strong>a confirmar</strong></p>
+                      </>
+                    ) : (
+                      <p>
+                        Bairro não identificado — aplicando a taxa padrão de{" "}
+                        <strong>{formatCurrency(toCents(settings.deliveryFee))}</strong>.
+                      </p>
+                    )}
+                  </div>
                 </>
               )}
               <fieldset>
@@ -1075,7 +1268,7 @@ function App() {
               )}
               {checkoutError && <p className="form-error" role="alert">{checkoutError}</p>}
               <div className="checkout-total">
-                <span>Total do pedido</span>
+                <span>{unknownDeliveryZone ? "Total sem taxa de entrega" : "Total do pedido"}</span>
                 <strong>{formatCurrency(totalCents)}</strong>
               </div>
               <button className="button button-primary full-width" type="submit">
