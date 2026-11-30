@@ -676,19 +676,6 @@ function App() {
           <StoreStatusBadge horarios={settings.horarios} />
           <h1 id="hero-title">{restaurantName}</h1>
           <p className="hero-tagline">O sabor que conquista</p>
-          <div className="hero-actions">
-            <a className="button button-primary" href="#cardapio">
-              Ver cardápio
-            </a>
-            <a
-              className="button button-ghost"
-              href={`https://wa.me/${whatsappNumber}`}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Pedir no WhatsApp
-            </a>
-          </div>
         </div>
       </section>
 
