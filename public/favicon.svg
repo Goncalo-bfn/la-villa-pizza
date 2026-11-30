@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Pizza">
+  <rect width="64" height="64" rx="14" fill="#faf7f1"/>
+  <path d="M32 8c9.4 0 18 3.1 24.4 8.3L34.1 56.9a2.4 2.4 0 0 1-4.2 0L7.6 16.3C14 11.1 22.6 8 32 8Z" fill="#f0c14b"/>
+  <path d="M7.6 16.3C14 11.1 22.6 8 32 8s18 3.1 24.4 8.3l-3.3 5.6C47.6 17.9 40.2 15.7 32 15.7S16.4 17.9 10.9 21.9l-3.3-5.6Z" fill="#c0392b"/>
+  <circle cx="24.5" cy="27" r="3.6" fill="#c0392b"/>
+  <circle cx="39.5" cy="30.5" r="3.6" fill="#c0392b"/>
+  <circle cx="31.5" cy="43" r="3.6" fill="#c0392b"/>
+  <circle cx="31" cy="22.5" r="2" fill="#8a5a1f" opacity=".18"/>
+</svg>
