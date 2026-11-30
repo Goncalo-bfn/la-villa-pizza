@@ -36,6 +36,18 @@ export interface CrustOption {
   createdAt?: string;
 }
 
+export type Weekday =
+  | "domingo"
+  | "segunda"
+  | "terca"
+  | "quarta"
+  | "quinta"
+  | "sexta"
+  | "sabado";
+
+/** Horário de funcionamento por dia. Use "Fechado" nos dias sem atendimento. */
+export type StoreHours = Record<Weekday, string>;
+
 export interface StoreSettings {
   restaurantName: string;
   whatsappNumber: string;
@@ -43,6 +55,8 @@ export interface StoreSettings {
   platformFee: number;
   adminPin: string;
   pixKey?: string;
+  endereco: string;
+  horarios: StoreHours;
   /** Controle interno da migração única do localStorage. */
   legacyMigrationDone: boolean;
   updatedAt?: string;

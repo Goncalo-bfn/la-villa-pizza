@@ -60,6 +60,8 @@ create table if not exists public.settings (
   platform_fee numeric(10, 2) not null default 0 check (platform_fee >= 0),
   admin_pin text not null default '1234',
   pix_key text,
+  endereco text not null default '',
+  horarios jsonb not null default '{}'::jsonb,
   legacy_migration_done boolean not null default false,
   updated_at timestamptz not null default now()
 );
@@ -69,6 +71,10 @@ alter table public.settings
   add column if not exists legacy_migration_done boolean not null default false;
 alter table public.settings
   add column if not exists pix_key text;
+alter table public.settings
+  add column if not exists endereco text not null default '';
+alter table public.settings
+  add column if not exists horarios jsonb not null default '{}'::jsonb;
 
 -- ----------------------------------------------------------------------------
 -- Row Level Security (somente anon, sem autenticação — conforme escopo)
@@ -193,8 +199,23 @@ insert into public.crusts (id, name, price, active, sort_order) values
   ('sem', 'Sem borda recheada', 0, true, 0)
 on conflict (id) do nothing;
 
-insert into public.settings (id, restaurant_name, whatsapp_number, delivery_fee, platform_fee, admin_pin)
-values ('default', 'La Villa Pizza', '5598987020320', 0, 0, '1234')
-on conflict (id) do nothing;
+insert into public.settings (
+  id, restaurant_name, whatsapp_number, delivery_fee, platform_fee, admin_pin,
+  endereco, horarios
+)
+values (
+  'default', 'La Villa Pizza', '5598987020320', 0, 0, '1234',
+  'Rua Sandra Costa, 11, Vila Flamengo, São José de Ribamar - MA, 65119-496, Brasil',
+  '{"domingo":"18:00 – 22:00","segunda":"Fechado","terca":"18:30 – 22:00","quarta":"18:30 – 22:00","quinta":"18:30 – 22:00","sexta":"18:00 – 22:00","sabado":"18:00 – 23:00"}'::jsonb
+)
+on conflict (id) do update
+  set endereco = case
+        when settings.endereco = '' then excluded.endereco
+        else settings.endereco
+      end,
+      horarios = case
+        when settings.horarios = '{}'::jsonb then excluded.horarios
+        else settings.horarios
+      end;
 
 notify pgrst, 'reload schema';
