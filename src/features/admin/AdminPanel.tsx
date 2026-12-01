@@ -13,18 +13,24 @@ import {
   saveSettings,
   setSortOrders,
   uploadProductImage,
-} from "./api";
-import { createId, formatCurrency, getProductPrice, parsePrice, toCents } from "./catalog";
+} from "../../data/catalogRepository";
+import { createId, formatCurrency, getProductPrice, parsePrice, toCents } from "../../core/pricing";
+import { WEEKDAY_ORDER } from "../../core/storeHours";
+import { ASSETS, WEEKDAY_LABELS } from "../../data/config";
 import type {
   CatalogData,
   Category,
   CategoryKind,
   CrustOption,
   MenuProduct,
+  StoreHours,
   StoreSettings,
-} from "./types";
+  Weekday,
+} from "../../core/types";
+import { AdminCoupons } from "./AdminCoupons";
+import { AdminOrders } from "./AdminOrders";
 
-type Tab = "produtos" | "categorias" | "bordas" | "configuracoes";
+type Tab = "produtos" | "categorias" | "bordas" | "configuracoes" | "pedidos" | "cupons";
 
 interface Notice {
   kind: "success" | "error";
@@ -41,6 +47,8 @@ const TABS: { id: Tab; label: string }[] = [
   { id: "categorias", label: "Categorias" },
   { id: "bordas", label: "Bordas" },
   { id: "configuracoes", label: "Configurações" },
+  { id: "pedidos", label: "Pedidos" },
+  { id: "cupons", label: "Cupons" },
 ];
 
 function errorMessage(error: unknown, fallback: string): string {
@@ -57,7 +65,7 @@ function nextSortOrder(items: { sortOrder: number }[]): number {
   return items.length ? Math.max(...items.map((item) => item.sortOrder)) + 1 : 0;
 }
 
-export default function AdminPage({ catalog, onRefresh }: AdminPageProps) {
+export function AdminPanel({ catalog, onRefresh }: AdminPageProps) {
   const { categories, products, crusts, settings } = catalog;
   const [unlocked, setUnlocked] = useState(false);
   const [pin, setPin] = useState("");
@@ -92,6 +100,8 @@ export default function AdminPage({ catalog, onRefresh }: AdminPageProps) {
   const [deliveryFeeInput, setDeliveryFeeInput] = useState(settings.deliveryFee.toFixed(2));
   const [adminPin, setAdminPin] = useState(settings.adminPin);
   const [pixKey, setPixKey] = useState(settings.pixKey ?? "");
+  const [endereco, setEndereco] = useState(settings.endereco);
+  const [horarios, setHorarios] = useState<StoreHours>({ ...settings.horarios });
 
   const sortedCategories = sortByOrder(categories);
   const sortedProducts = sortByOrder(products);
@@ -374,7 +384,7 @@ export default function AdminPage({ catalog, onRefresh }: AdminPageProps) {
     const deliveryFee = parsePrice(deliveryFeeInput);
     const newPin = adminPin.trim();
     if (!name) {
-      setNotice({ kind: "error", text: "Informe o nome da pizzaria." });
+      setNotice({ kind: "error", text: "Informe o nome da loja." });
       return;
     }
     if (whatsapp.length < 10) {
@@ -389,6 +399,10 @@ export default function AdminPage({ catalog, onRefresh }: AdminPageProps) {
       setNotice({ kind: "error", text: "O PIN do admin não pode ficar vazio." });
       return;
     }
+    if (!endereco.trim()) {
+      setNotice({ kind: "error", text: "Informe o endereço da loja." });
+      return;
+    }
     const next: StoreSettings = {
       ...settings,
       restaurantName: name,
@@ -397,6 +411,8 @@ export default function AdminPage({ catalog, onRefresh }: AdminPageProps) {
       platformFee: 0,
       adminPin: newPin,
       pixKey: pixKey.trim(),
+      endereco: endereco.trim(),
+      horarios,
     };
     void run(async () => {
       await saveSettings(next);
@@ -405,6 +421,7 @@ export default function AdminPage({ catalog, onRefresh }: AdminPageProps) {
       setDeliveryFeeInput(deliveryFee.toFixed(2));
       setAdminPin(newPin);
       setPixKey(pixKey.trim());
+      setEndereco(endereco.trim());
     }, "Configurações salvas.");
   }
 
@@ -465,7 +482,7 @@ export default function AdminPage({ catalog, onRefresh }: AdminPageProps) {
           ← Voltar ao cardápio
         </a>
         <section className="admin-login-card">
-          <img className="admin-logo" src="/images/la-villa-logo.jpg" alt={settings.restaurantName} />
+          <img className="admin-logo" src={ASSETS.logo} alt={settings.restaurantName} />
           <p className="eyebrow">Área administrativa</p>
           <h1>Acesso do administrador</h1>
           <p>Digite o PIN para gerenciar o cardápio.</p>
@@ -981,17 +998,21 @@ export default function AdminPage({ catalog, onRefresh }: AdminPageProps) {
         </>
       )}
 
+      {tab === "pedidos" && <AdminOrders adminPin={settings.adminPin} />}
+
+      {tab === "cupons" && <AdminCoupons adminPin={settings.adminPin} />}
+
       {tab === "configuracoes" && (
         <section className="admin-section">
           <div className="section-heading">
             <div>
               <p className="eyebrow">Configurações</p>
-              <h2>Dados da pizzaria</h2>
+              <h2>Dados da loja</h2>
             </div>
           </div>
           <form className="admin-form settings-form" onSubmit={submitSettings}>
             <label>
-              Nome da pizzaria
+              Nome da loja
               <input
                 value={restaurantName}
                 onChange={(event) => setRestaurantName(event.target.value)}
@@ -1025,6 +1046,30 @@ export default function AdminPage({ catalog, onRefresh }: AdminPageProps) {
                 placeholder="Telefone, CPF ou E-mail"
               />
             </label>
+            <label>
+              Endereço da loja
+              <input
+                value={endereco}
+                onChange={(event) => setEndereco(event.target.value)}
+                placeholder="Rua, número, bairro, cidade"
+                required
+              />
+            </label>
+            <fieldset className="settings-hours">
+              <legend>Horário de funcionamento</legend>
+              {WEEKDAY_ORDER.map((day: Weekday) => (
+                <label key={day}>
+                  {WEEKDAY_LABELS[day]}
+                  <input
+                    value={horarios[day]}
+                    onChange={(event) =>
+                      setHorarios((current) => ({ ...current, [day]: event.target.value }))
+                    }
+                    placeholder="18:00 – 22:00 ou Fechado"
+                  />
+                </label>
+              ))}
+            </fieldset>
             <label>
               PIN do admin
               <input

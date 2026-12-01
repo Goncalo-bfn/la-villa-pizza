@@ -1,20 +1,17 @@
-import {
-  fallbackCrust,
-  createId,
-  legacyCategories,
-  legacyInitialProducts,
-} from "./catalog";
+﻿import { fallbackCrust, legacyCategories, legacyInitialProducts } from "./catalog";
 import {
   FALLBACK_ADDRESS,
   FALLBACK_ADMIN_PIN,
   FALLBACK_HORARIOS,
+  FALLBACK_PIX_KEY,
   FALLBACK_PLATFORM_FEE,
   FALLBACK_RESTAURANT_NAME,
   FALLBACK_WHATSAPP_PHONE,
   MAX_IMAGE_BYTES,
   PRODUCT_IMAGE_BUCKET,
 } from "./config";
-import { WEEKDAY_ORDER } from "./storeHours";
+import { createId } from "../core/pricing";
+import { WEEKDAY_ORDER } from "../core/storeHours";
 import { isSupabaseConfigured, requireSupabase } from "./supabase";
 import type {
   CatalogData,
@@ -23,7 +20,7 @@ import type {
   MenuProduct,
   StoreHours,
   StoreSettings,
-} from "./types";
+} from "../core/types";
 
 interface CategoryRow {
   id: string;
@@ -139,7 +136,7 @@ function mapSettings(row: SettingsRow): StoreSettings {
     deliveryFee: toNumber(row.delivery_fee),
     platformFee: toNumber(row.platform_fee, FALLBACK_PLATFORM_FEE),
     adminPin: row.admin_pin?.trim() || FALLBACK_ADMIN_PIN,
-    pixKey: row.pix_key?.trim() || "",
+    pixKey: row.pix_key?.trim() || FALLBACK_PIX_KEY,
     endereco: row.endereco?.trim() || FALLBACK_ADDRESS,
     horarios: toStoreHours(row.horarios),
     legacyMigrationDone: Boolean(row.legacy_migration_done),
@@ -154,7 +151,7 @@ export function defaultSettings(): StoreSettings {
     deliveryFee: 0,
     platformFee: FALLBACK_PLATFORM_FEE,
     adminPin: FALLBACK_ADMIN_PIN,
-    pixKey: "",
+    pixKey: FALLBACK_PIX_KEY,
     endereco: FALLBACK_ADDRESS,
     horarios: { ...FALLBACK_HORARIOS },
     legacyMigrationDone: false,
@@ -344,9 +341,9 @@ export async function deleteUploadedImage(url: string | undefined): Promise<void
 /* Migração única do cardápio antigo (localStorage)                           */
 /* -------------------------------------------------------------------------- */
 
-const LEGACY_PRODUCTS_KEY = "la-villa.products.v1";
-const LEGACY_SETTINGS_KEY = "la-villa.settings.v1";
-const LEGACY_MARKER_KEY = "la-villa.migration.supabase.v1";
+const LEGACY_PRODUCTS_KEY = "cardapio-base.products.v1";
+const LEGACY_SETTINGS_KEY = "cardapio-base.settings.v1";
+const LEGACY_MARKER_KEY = "cardapio-base.migration.supabase.v1";
 
 interface LegacySettings {
   deliveryFee?: unknown;
@@ -560,3 +557,4 @@ export function legacyCatalogSummary(): { products: number; hasSettings: boolean
     return { products: 0, hasSettings: true };
   }
 }
+

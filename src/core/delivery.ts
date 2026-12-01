@@ -1,9 +1,9 @@
-export type DeliveryZone = {
-  bairro: string;
-  taxa: number;
-};
+import { toCents } from "./pricing";
+import type { DeliveryZone, Fulfillment } from "./types";
 
-/** Fonte da verdade das taxas de entrega por bairro. */
+/**
+ * Fonte da verdade das taxas de entrega por bairro de São José de Ribamar.
+ */
 export const DELIVERY_ZONES: DeliveryZone[] = [
   { bairro: "Vila Flamengo", taxa: 5 },
   { bairro: "Recanto dos Signos", taxa: 6 },
@@ -43,7 +43,7 @@ export function findDeliveryFee(addressOrNeighborhood: string): DeliveryZone | n
   const normalized = normalizeText(addressOrNeighborhood);
   if (!normalized) return null;
 
-  // Unidades específicas de Cidade Operária vêm antes do bairro genérico.
+  // Unidades específicas vêm antes do bairro genérico.
   const unit = normalized.match(UNIT_PATTERN);
   if (unit) {
     const canonical = normalizeText(`Cidade Operária Unidade ${unit[1]}`);
@@ -58,4 +58,30 @@ export function findDeliveryFee(addressOrNeighborhood: string): DeliveryZone | n
   }
 
   return null;
+}
+
+export interface DeliveryResolution {
+  zone: DeliveryZone | null;
+  unknown: boolean;
+  feeCents: number;
+}
+
+export function resolveDelivery(
+  fulfillment: Fulfillment,
+  neighborhood: string,
+  address: string,
+  defaultFee: number,
+): DeliveryResolution {
+  if (fulfillment !== "entrega") {
+    return { zone: null, unknown: false, feeCents: 0 };
+  }
+
+  const neighborhoodInput = neighborhood.trim();
+  const addressInput = address.trim();
+  const zone = findDeliveryFee(neighborhoodInput || addressInput);
+  const unknown = neighborhoodInput.length > 0 && !findDeliveryFee(neighborhoodInput);
+
+  if (zone) return { zone, unknown: false, feeCents: toCents(zone.taxa) };
+  if (unknown) return { zone: null, unknown: true, feeCents: 0 };
+  return { zone: null, unknown: false, feeCents: toCents(defaultFee) };
 }

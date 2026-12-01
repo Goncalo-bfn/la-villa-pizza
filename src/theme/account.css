@@ -1,0 +1,411 @@
+/* Conta do cliente, autenticação e abas administrativas. */
+
+.auth-tabs,
+.customer-tabs {
+  display: flex;
+  gap: 6px;
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--surface-raised);
+  border: 1px solid var(--border);
+}
+
+.auth-tabs button,
+.customer-tabs button {
+  flex: 1;
+  min-height: 38px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.auth-tabs button.is-active,
+.customer-tabs button.is-active {
+  background: var(--red);
+  color: #fff;
+  box-shadow: 0 6px 16px rgba(185, 58, 46, 0.22);
+}
+
+.auth-form,
+.customer-form {
+  display: grid;
+  gap: 12px;
+}
+
+.field {
+  display: grid;
+  gap: 6px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.field input,
+.field select,
+.field textarea {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+}
+
+.field textarea {
+  resize: vertical;
+}
+
+.customer-area {
+  display: grid;
+  gap: 16px;
+}
+
+.customer-hero {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px;
+  border-radius: 16px;
+  background: var(--surface-raised);
+  border: 1px solid var(--border);
+}
+
+.customer-hero div {
+  display: grid;
+  gap: 4px;
+}
+
+.customer-hero strong {
+  font-size: 1.05rem;
+}
+
+.customer-hero span {
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+
+.customer-panel {
+  min-height: 140px;
+}
+
+.customer-list {
+  display: grid;
+  gap: 10px;
+}
+
+.customer-card {
+  display: grid;
+  gap: 8px;
+  padding: 14px;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.customer-card-head,
+.customer-card-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.customer-card-foot {
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+
+.customer-order-items {
+  color: var(--muted);
+  font-size: 0.88rem;
+  line-height: 1.55;
+}
+
+.customer-empty {
+  padding: 24px 16px;
+  text-align: center;
+  color: var(--muted);
+  border: 1px dashed var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+}
+
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--surface-raised);
+  color: var(--muted);
+  font-size: 0.76rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.status-pill.is-paid,
+.status-pill.is-available {
+  background: var(--success-soft);
+  color: var(--success);
+}
+
+.status-pill.is-canceled,
+.status-pill.is-unavailable {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.status-pill.is-pending {
+  background: var(--accent-soft);
+  color: #8a5b10;
+}
+
+.points-hero {
+  display: grid;
+  gap: 4px;
+  padding: 20px;
+  border-radius: 18px;
+  background: linear-gradient(135deg, var(--red), #7d2a22);
+  color: #fff;
+  margin-bottom: 12px;
+}
+
+.points-hero span {
+  font-size: 0.85rem;
+  opacity: 0.8;
+}
+
+.points-hero strong {
+  font-family: var(--font-display);
+  font-size: 2.4rem;
+  line-height: 1;
+}
+
+.points-hero .hint {
+  color: rgba(255, 255, 255, 0.75);
+}
+
+.coupon-card {
+  border-style: dashed;
+}
+
+.coupon-code {
+  font-family: var(--font-display);
+  font-size: 1.1rem;
+  letter-spacing: 0.04em;
+}
+
+.coupon-card.is-unavailable {
+  opacity: 0.65;
+}
+
+.admin-login-card {
+  max-width: 420px;
+  margin: 12vh auto;
+}
+
+.admin-tab-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.admin-order-row {
+  display: grid;
+  gap: 6px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.admin-order-row-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.admin-order-row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.admin-coupon-form {
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+}
+
+.admin-coupon-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.admin-coupon-list {
+  display: grid;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+@media (max-width: 640px) {
+  .admin-coupon-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .customer-hero {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
+
+/* Cabeçalho com acesso do cliente + carrinho */
+.top-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.customer-button {
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  text-decoration: none;
+}
+
+.customer-button.is-logged {
+  border-color: rgba(185, 58, 46, 0.4);
+  color: var(--red);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .customer-button:hover {
+    border-color: rgba(185, 58, 46, 0.5);
+  }
+}
+
+@media (max-width: 430px) {
+  .customer-button {
+    min-height: 40px;
+    padding: 0 10px;
+    font-size: 12px;
+  }
+}
+
+/* Cupom no checkout */
+.coupon-input-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.coupon-input-row input {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+}
+
+.coupon-applied {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--success-soft);
+  color: var(--text);
+  font-size: 13px;
+}
+
+/* Diálogos da conta */
+.customer-dialog {
+  width: min(100%, 560px);
+  max-height: min(90vh, 760px);
+  overflow-y: auto;
+  padding: 22px;
+  border: 1px solid var(--border);
+  border-radius: 18px 18px 12px 12px;
+  background: var(--surface);
+  box-shadow: 0 24px 70px rgba(43, 33, 29, 0.24);
+}
+
+@media (min-width: 760px) {
+  .customer-dialog {
+    border-radius: 18px;
+  }
+}
+
+@media (max-width: 430px) {
+  .customer-dialog {
+    width: 100%;
+    max-height: 92vh;
+    padding: 18px 16px max(18px, env(safe-area-inset-bottom));
+    border-radius: 18px 18px 0 0;
+  }
+}
+
+/* Ajustes do cardápio */
+.product-actions-pizza {
+  flex-wrap: nowrap;
+}
+
+.beverages-grid {
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+}
+
+.add-button {
+  white-space: nowrap;
+}
+
+/* Horário de funcionamento no painel */
+.settings-form {
+  max-width: 560px;
+}
+
+.settings-hours {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.settings-hours legend {
+  padding: 0 5px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.settings-hours label {
+  display: grid;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 650;
+}
+
+

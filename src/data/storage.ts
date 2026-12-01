@@ -8,7 +8,9 @@ export function readStored<T>(key: string, initialValue: T): T {
     return JSON.parse(storedValue) as T;
   } catch (error) {
     console.error(`Não foi possível ler os dados salvos em ${key}.`, error);
-    throw new Error("Os dados salvos estão inválidos. Limpe o armazenamento local para continuar.");
+    throw new Error(
+      "Os dados salvos estão inválidos. Limpe o armazenamento local para continuar.",
+    );
   }
 }
 
